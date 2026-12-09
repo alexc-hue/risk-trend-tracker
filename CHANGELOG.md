@@ -4,6 +4,19 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-10
+
+Documentation release: comments and docstrings only. The code's behaviour and every output are
+unchanged.
+
+### Changed
+
+- `risk_trajectory_score` has a docstring explaining both halves of the score and which numbers are
+  assumptions.
+- `apply_chrome()`'s docstring no longer says it sets gridlines, and the `chart_style.py` header no
+  longer gives an out-of-date repo count. The chart core test pins the new fingerprint.
+- Removed history notes from comments and tidied punctuation and the benchmark's description.
+
 ## [1.2.1] - 2026-11-12
 
 Maintenance release. The tool's output is unchanged.
@@ -55,6 +68,7 @@ Checks and tests only. The tool's output is unchanged.
 
 First tagged release, marking the state of the repo before this changelog started. Risk exposure tracked across snapshots: portfolio trend (churn-controlled), per-risk trajectory and mitigation effectiveness, rolled into a Risk Trajectory Score, with charts and a markdown report. Includes the fixes from code review, a pytest suite and CI.
 
+[1.2.2]: https://github.com/alexc-hue/risk-trend-tracker/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/alexc-hue/risk-trend-tracker/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/alexc-hue/risk-trend-tracker/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/alexc-hue/risk-trend-tracker/compare/v1.0.0...v1.1.0

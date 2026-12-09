@@ -23,16 +23,16 @@ ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
 
 # Worsening/Stable/Improving is a severity trend, so it takes the status scale.
 # "Closed/Resolved" isn't a severity level (a resolved risk isn't "critical" or
-# "good", it's simply no longer active) so it keeps its own categorical color,
-# same role the old ad-hoc blue played here. "Dropped (Unconfirmed)" is a risk
+# "good", it's simply no longer active) so it keeps its own categorical color.
+# "Dropped (Unconfirmed)" is a risk
 # that stopped being reported without the register's status field ever saying
-# it was closed/resolved -- neither a severity reading nor a confirmed closure,
+# it was closed/resolved: neither a severity reading nor a confirmed closure,
 # so it shares the neutral/needs-attention amber used for "Stable".
 TREND_COLORS = {"Worsening": chart_style.STATUS_CRITICAL, "Improving": chart_style.STATUS_GOOD,
                  "Stable": chart_style.STATUS_WARNING, "Closed/Resolved": chart_style.SERIES_1,
                  "Dropped (Unconfirmed)": chart_style.STATUS_WARNING}
 # "Held Steady" is the neutral outcome for exposure that neither improved nor
-# worsened -- it shares "Too early to assess"'s amber rather than being forced
+# worsened: it shares "Too early to assess"'s amber rather than being forced
 # into "Ineffective".
 VERDICT_COLORS = {"Effective": chart_style.STATUS_GOOD, "Ineffective": chart_style.STATUS_CRITICAL,
                    "Too early to assess": chart_style.STATUS_WARNING, "Held Steady": chart_style.STATUS_WARNING}

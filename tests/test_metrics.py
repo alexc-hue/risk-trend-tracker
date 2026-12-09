@@ -123,7 +123,7 @@ def test_mitigation_effectiveness_uses_most_recent_due_date():
 # --- _shared_cohort_exposure / risk_trajectory_score ------------------------
 
 def _churn_snapshots():
-    """Date1: A(10), B(5). Date2: A(8), C(20) -- B drops out, C is new.
+    """Date1: A(10), B(5). Date2: A(8), C(20). B drops out, C is new.
     Raw totals move a lot on register churn alone; the shared cohort (A only)
     is what should drive the score."""
     return pd.DataFrame([

@@ -1,10 +1,11 @@
 """Size test for risk-trend-tracker: run by hand, not part of CI or the test suite.
 
-Builds a generated register tracked over six monthly snapshots, with some risks added late and some dropped early at each size, runs `risk_tracker.py` end to end on it in a fresh
-Python process, and prints the wall time and peak memory. Everything runs in
-a temporary copy of the repo, so assets/ and data/ here are never touched.
-Inputs are generated with fixed seeds: the same size always gives the same
-files.
+At each size, builds a generated register of that many risks over six monthly
+snapshots, with some risks added late and some dropped early, then runs
+`risk_tracker.py` end to end on it in a fresh Python process and prints the
+wall time and peak memory. Everything runs in a temporary copy of the repo, so
+assets/ and data/ here are never touched. Inputs are generated with fixed
+seeds: the same size always gives the same files.
 
     python benchmarks/size_test.py
     python benchmarks/size_test.py --sizes 100 1000
