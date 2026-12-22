@@ -4,6 +4,36 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-22
+
+The sample data has no closed risks and four that run through both snapshots, so its figures are
+unchanged (score 35.0, exposure 52 to 75). Scores will move for a register that keeps its closed
+risks, or that has fewer than three risks open in both the first and latest snapshots.
+
+### Fixed
+
+- Closed and resolved risks no longer count as exposure. A register that keeps its closed rows used
+  to carry their last score forward. Adding one closed risk scored 20 to the sample took the latest
+  exposure from 75 to 95 and raised the score from 35.0 to 40.0. Keeping or removing a closed row now
+  gives the same result, in the exposure totals and in the mitigation averages.
+- With no risk open in both the first and latest snapshots, the trend half scored a full 50 however
+  much exposure had grown. With fewer than three it now scores a neutral 25, as the mitigation half
+  already does when it has nothing to assess, and the report says so.
+- `mitigation_effectiveness` raised `TypeError` when no risk had a mitigation due date.
+- The trajectory chart drew a risk that had dropped off the register in the same amber as a stable one,
+  ending at "Latest snapshot". It now has its own dashed line, and the axis reads "Last recorded".
+
+### Changed
+
+- The README lists one data center practice model, since the second is now archived.
+
+### Added
+
+- Mitigation verdict "Closed", for a risk closed before it was scored again after its due date. It
+  isn't counted as assessable.
+- `trend_assessable` in the score dictionary, and `MIN_SHARED_RISKS` (3), an assumption you can change.
+- README: exposure is a sum of scores, not money.
+
 ## [1.2.2] - 2026-12-10
 
 Documentation release: comments and docstrings only. The code's behaviour and every output are

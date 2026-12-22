@@ -7,14 +7,14 @@
 | Portfolio exposure trend | 35.0 / 50 |
 | Mitigation effectiveness | 0.0 / 50 |
 
-**Total exposure, first snapshot:** 52  
-**Total exposure, latest snapshot:** 75 (+44.2%)  
-**Shared risks only (churn-controlled, 4 risks tracked in both periods):** 40 -> 44 (+10.0%) -- basis for the trend score above  
+**Total open exposure, first snapshot:** 52  
+**Total open exposure, latest snapshot:** 75 (+44.2%)  
+**Risks open in both snapshots (4):** 40 -> 44 (+10.0%), basis for the trend score above  
 **Mitigations assessable:** 3   **Effective:** 0
 
 ## Per-Risk Trajectory
 
-| Risk | Trend | First | Latest | Category | Description |
+| Risk | Trend | First | Last recorded | Category | Description |
 |---|---|---|---|---|---|
 | R07 | Worsening | 6 | 16 | Commercial | Client scope creep on control system requirements |
 | R01 | Worsening | 12 | 20 | Procurement | Long-lead equipment delay |

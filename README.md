@@ -15,10 +15,9 @@ The project-controls toolkit is six tools:
 **risk-trend-tracker** (this repo),
 [project-controls-reporting-engine](https://github.com/alexc-hue/project-controls-reporting-engine),
 [recovery-scenario-planner](https://github.com/alexc-hue/recovery-scenario-planner).
-Two separate practice models apply the same methods to data center
+A separate practice model applies the same methods to data center
 delivery, on synthetic data:
-[commissioning-readiness-gate](https://github.com/alexc-hue/commissioning-readiness-gate),
-[facility-status-digital-twin](https://github.com/alexc-hue/facility-status-digital-twin).
+[commissioning-readiness-gate](https://github.com/alexc-hue/commissioning-readiness-gate).
 
 ![Exposure trend](assets/exposure_trend.png)
 
@@ -39,22 +38,27 @@ compare before-and-after.
   Probability × impact scoring and mitigation ownership follow standard
   project risk management practice, not a formal ISO 31000 process
   implementation.
-- Compute total portfolio exposure at each snapshot date two ways: the raw
-  total, and a churn-controlled figure restricted to risks present in both
+- Compute total open exposure at each snapshot date two ways: the raw
+  total, and a churn-controlled figure restricted to risks open in both
   the first and latest snapshot, since a portfolio-level total that's really
   just newly-added risks would misstate whether existing risk is actually
-  getting better or worse.
+  getting better or worse. A closed risk stops counting from the snapshot
+  that closes it, whether the register keeps the row or removes it.
 - For each risk, compare its first and latest recorded exposure and
   classify it as Worsening, Improving, Stable, or Dropped (Unconfirmed), a
   risk missing from later snapshots is flagged as dropped, not assumed
   resolved, the data doesn't say which.
 - For risks with a stated mitigation due date, compare average exposure in
   the snapshots before that date against the snapshots after it, and call
-  the mitigation Effective, Ineffective, or Too early to assess if there's
-  no snapshot yet past the due date.
+  the mitigation Effective, Ineffective, Held Steady, or Too early to assess if
+  there's no snapshot yet past the due date. A risk closed before it was scored
+  again is listed as Closed and left out of the count.
 - Roll the portfolio trend and mitigation effectiveness into one Risk
   Trajectory Score (unlike the change register tool, exposure trending up
-  is unambiguously worse, so a single score is defensible here).
+  is unambiguously worse, so a single score is defensible here). If fewer than
+  three risks are open in both the first and latest snapshots, there is too
+  little to call a trend, so that half scores a neutral 25 out of 50 and the
+  report says so.
 
 The sample data is eight fictional risks tracked across six monthly
 snapshots on an infrastructure project, deliberately mixed: some genuinely
@@ -76,9 +80,9 @@ Risk Trajectory Score: 35.0 / 100
   - Portfolio exposure trend: 35.0 / 50
   - Mitigation effectiveness: 0.0 / 50
 
-Total exposure, first snapshot: 52
-Total exposure, latest snapshot: 75 (+44.2%)
-  of which, shared risks only (churn-controlled, 4 risks tracked in both periods): 40 -> 44 (+10.0%) -- this is what the trend score above is based on
+Total open exposure, first snapshot: 52
+Total open exposure, latest snapshot: 75 (+44.2%)
+  of which, risks open in both snapshots (4): 40 -> 44 (+10.0%), basis for the trend score above
 Mitigations assessable: 3  Effective: 0
 ```
 
@@ -94,8 +98,9 @@ mitigation verdict, is generated alongside the charts: see
 
 ![Exposure trend](assets/exposure_trend.png)
 
-**Per-risk trajectory:** first vs. latest exposure per risk, colored by
-trend.
+**Per-risk trajectory:** first vs. last recorded exposure per risk, colored by
+trend. The dashed line is R02, which left the register after May without being
+closed.
 
 ![Trajectory](assets/trajectory.png)
 
@@ -119,6 +124,9 @@ register as a time series instead of a recurring point-in-time exercise.
   causal claim, a risk could improve or worsen for reasons unrelated to the
   stated mitigation. Useful as a flag to investigate, not a verdict on its
   own.
+- Exposure here is a sum of 1 to 25 scores, not money or days. It shows
+  direction, and it is not a contingency figure: two risks scoring 10 are not
+  worth the same as one scoring 20.
 - No risk correlation or portfolio-level concentration analysis (whether
   several worsening risks share a common root cause).
 - Probability and impact scores come from the PMO's own risk assessment

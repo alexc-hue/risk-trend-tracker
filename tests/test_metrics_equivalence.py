@@ -1,6 +1,6 @@
 """per_risk_trajectory and mitigation_effectiveness were rewritten in 1.2.0 to
-avoid per-risk pandas work. Their output has to be exactly what the previous
-versions produced, which are kept in tests/_reference_metrics.py.
+avoid per-risk pandas work. Their output has to be exactly what the plain
+per-risk loops in tests/_reference_metrics.py produce.
 """
 
 from __future__ import annotations

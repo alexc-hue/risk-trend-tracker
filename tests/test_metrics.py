@@ -13,6 +13,7 @@ from src.metrics import (
     _shared_cohort_exposure,
     mitigation_effectiveness,
     per_risk_trajectory,
+    portfolio_exposure_trend,
     risk_trajectory_score,
 )
 
@@ -147,23 +148,96 @@ def test_shared_cohort_exposure_separates_raw_from_churn_controlled():
 
 
 def test_risk_trajectory_score_uses_shared_exposure_not_raw():
+    """Three risks run through both dates and fall from 30 to 24; one new risk
+    scored 20 takes the raw total from 30 to 44."""
+    snapshots = pd.DataFrame(
+        [_row(r, "2026-01-01", 10) for r in "ABC"] + [_row(r, "2026-02-01", 8) for r in "ABC"]
+        + [_row("D", "2026-02-01", 20)]
+    )
     effectiveness = pd.DataFrame([{"risk_id": "A", "verdict": "Effective"}])
-    score = risk_trajectory_score(effectiveness, _churn_snapshots())
+    score = risk_trajectory_score(effectiveness, snapshots)
 
-    # shared_exposure_pct_change is -20% (improving); the raw figure (+86.7%,
+    # shared_exposure_pct_change is -20% (improving); the raw figure (+46.7%,
     # inflated by register churn) must NOT be what drives trend_score.
-    assert score["exposure_pct_change"] == pytest.approx(86.7, abs=0.1)
+    assert score["exposure_pct_change"] == pytest.approx(46.7, abs=0.1)
     assert score["shared_exposure_pct_change"] == pytest.approx(-20.0)
     assert score["trend_score"] == pytest.approx(50.0)  # improving -> no penalty
     assert score["mitigation_score"] == pytest.approx(50.0)  # 1/1 effective
     assert score["total_score"] == pytest.approx(100.0)
 
 
+@pytest.mark.parametrize("shared", [0, 1, 2])
+def test_too_few_shared_risks_score_a_neutral_trend(shared):
+    """With no risk in both snapshots the trend half used to score a full 50,
+    however much the total had grown."""
+    ids = "ABC"[:shared]
+    snapshots = pd.DataFrame(
+        [_row(r, "2026-01-01", 5) for r in ids] + [_row("OLD", "2026-01-01", 4)]
+        + [_row(r, "2026-02-01", 5) for r in ids] + [_row(f"NEW{i}", "2026-02-01", 25) for i in range(4)]
+    )
+    effectiveness = pd.DataFrame([{"risk_id": "A", "verdict": "Too early to assess"}])
+    score = risk_trajectory_score(effectiveness, snapshots)
+
+    assert score["shared_risk_count"] == shared
+    assert score["trend_assessable"] is False
+    assert score["trend_score"] == pytest.approx(25.0)
+
+
+# --- closed risks -----------------------------------------------------------
+
+def _with_a_closed_risk():
+    """Three open risks at 10, flat. R9 (20) is open in January, then stays on
+    the register as Closed with its last score."""
+    dates = ["2026-01-01", "2026-02-01", "2026-03-01"]
+    return pd.DataFrame(
+        [_row(r, d, 10, status="Open") for r in ("R1", "R2", "R3") for d in dates]
+        + [_row("R9", d, 20, status=s, mitigation_due_date="2026-01-15")
+           for d, s in zip(dates, ["Open", " closed ", "Resolved"])]
+    )
+
+
+def test_a_closed_risk_stops_counting_as_exposure():
+    trend = portfolio_exposure_trend(_with_a_closed_risk())
+    assert list(trend["total_exposure"]) == [50, 30, 30]
+
+    cohort = _shared_cohort_exposure(_with_a_closed_risk())
+    assert cohort.shared_ids == {"R1", "R2", "R3"}
+    assert (cohort.first_total, cohort.last_total) == (50, 30)
+    assert cohort.shared_pct_change == pytest.approx(0.0)
+
+
+def test_keeping_or_removing_a_closed_risk_gives_the_same_score():
+    """The score used to depend on whether the register kept its closed rows."""
+    kept = _with_a_closed_risk()
+    removed = kept[(kept["risk_id"] != "R9") | (kept["snapshot_date"] == pd.Timestamp("2026-01-01"))]
+    scores = [risk_trajectory_score(mitigation_effectiveness(s), s) for s in (kept, removed)]
+    assert scores[0] == scores[1]
+
+
+def test_exposure_is_zero_not_missing_when_everything_is_closed():
+    snapshots = pd.DataFrame([_row("R1", "2026-01-01", 10, status="Open"),
+                              _row("R1", "2026-02-01", 10, status="Closed")])
+    assert list(portfolio_exposure_trend(snapshots)["total_exposure"]) == [10, 0]
+
+
+def test_a_risk_closed_before_its_mitigation_was_judged_is_not_counted():
+    effectiveness = mitigation_effectiveness(_with_a_closed_risk())
+    assert list(effectiveness["verdict"]) == ["Closed"]
+    score = risk_trajectory_score(effectiveness, _with_a_closed_risk())
+    assert score["assessable_mitigations"] == 0
+    assert score["mitigation_score"] == pytest.approx(25.0)
+
+
+def test_a_register_with_no_due_dates_still_scores():
+    """mitigation_effectiveness raised TypeError when no risk had a due date."""
+    snapshots = pd.DataFrame([_row(r, d, 10) for r in "ABC" for d in ("2026-01-01", "2026-02-01")])
+    effectiveness = mitigation_effectiveness(snapshots)
+    assert effectiveness.empty
+    assert risk_trajectory_score(effectiveness, snapshots)["total_score"] == pytest.approx(75.0)
+
+
 def test_risk_trajectory_score_neutral_mitigation_when_none_assessable():
-    stable_snapshots = pd.DataFrame([
-        _row("A", "2026-01-01", 10),
-        _row("A", "2026-02-01", 10),
-    ])
+    stable_snapshots = pd.DataFrame([_row(r, d, 10) for r in "ABC" for d in ("2026-01-01", "2026-02-01")])
     effectiveness = pd.DataFrame([{"risk_id": "A", "verdict": "Too early to assess"}])
     score = risk_trajectory_score(effectiveness, stable_snapshots)
 

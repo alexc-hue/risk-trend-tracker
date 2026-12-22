@@ -1,4 +1,8 @@
-"""Pre-1.2.0 per-risk loops, kept only as the reference for tests/test_metrics_equivalence.py."""
+"""Pre-1.2.0 per-risk loops, kept only as the reference for tests/test_metrics_equivalence.py.
+
+mitigation_effectiveness follows the 1.3.0 rule for closed risks, written here
+as a plain loop so the two versions still check each other.
+"""
 
 # ruff: noqa
 from __future__ import annotations
@@ -87,12 +91,15 @@ def mitigation_effectiveness(snapshots: pd.DataFrame) -> pd.DataFrame:
         due = due_series.iloc[-1] if not due_series.empty else pd.NaT
         if pd.isna(due):
             continue
-        before = group[group["snapshot_date"] < due]["exposure"]
+        # Since 1.3.0 only rows where the risk is open count.
+        closed = [str(s).strip().lower() in CLOSED_STATUSES for s in group.get("status", [None] * len(group))]
+        still_open = group[[not c for c in closed]]
+        before = still_open[still_open["snapshot_date"] < due]["exposure"]
         # Strictly after: a snapshot dated exactly on the due date has zero
         # elapsed observation time and shouldn't count as post-mitigation.
-        after = group[group["snapshot_date"] > due]["exposure"]
+        after = still_open[still_open["snapshot_date"] > due]["exposure"]
         if before.empty or after.empty:
-            verdict = "Too early to assess"
+            verdict = "Closed" if closed[-1] else "Too early to assess"
             avg_before = before.mean() if not before.empty else float("nan")
             avg_after = after.mean() if not after.empty else float("nan")
         else:

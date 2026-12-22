@@ -24,18 +24,29 @@ ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
 # Worsening/Stable/Improving is a severity trend, so it takes the status scale.
 # "Closed/Resolved" isn't a severity level (a resolved risk isn't "critical" or
 # "good", it's simply no longer active) so it keeps its own categorical color.
-# "Dropped (Unconfirmed)" is a risk
-# that stopped being reported without the register's status field ever saying
-# it was closed/resolved: neither a severity reading nor a confirmed closure,
-# so it shares the neutral/needs-attention amber used for "Stable".
+# "Dropped (Unconfirmed)" is a risk that stopped being reported without the
+# register's status field ever saying it was closed/resolved: neither a
+# severity reading nor a confirmed closure, so it isn't on the status scale
+# either, and it is drawn dashed.
 TREND_COLORS = {"Worsening": chart_style.STATUS_CRITICAL, "Improving": chart_style.STATUS_GOOD,
                  "Stable": chart_style.STATUS_WARNING, "Closed/Resolved": chart_style.SERIES_1,
-                 "Dropped (Unconfirmed)": chart_style.STATUS_WARNING}
+                 "Dropped (Unconfirmed)": chart_style.BASELINE}
+TREND_LINESTYLES = {"Dropped (Unconfirmed)": "--"}
 # "Held Steady" is the neutral outcome for exposure that neither improved nor
 # worsened: it shares "Too early to assess"'s amber rather than being forced
-# into "Ineffective".
+# into "Ineffective". "Closed" has no after bar to color; it takes the same
+# color as a closed risk on the trajectory chart.
 VERDICT_COLORS = {"Effective": chart_style.STATUS_GOOD, "Ineffective": chart_style.STATUS_CRITICAL,
-                   "Too early to assess": chart_style.STATUS_WARNING, "Held Steady": chart_style.STATUS_WARNING}
+                   "Too early to assess": chart_style.STATUS_WARNING, "Held Steady": chart_style.STATUS_WARNING,
+                   "Closed": chart_style.SERIES_1}
+
+
+def _trend_basis(score: dict) -> str:
+    """What the trend half of the score rests on."""
+    if score["trend_assessable"]:
+        return "basis for the trend score above"
+    return (f"fewer than {metrics.MIN_SHARED_RISKS}, too few to score a trend, so the trend "
+            f"score above is a neutral {score['trend_score']:.0f}")
 
 
 def _fmt_avg(value: float) -> str:
@@ -51,18 +62,18 @@ def print_report(trajectory, effectiveness, score: dict) -> None:
     print(f"  - Portfolio exposure trend: {score['trend_score']} / 50")
     print(f"  - Mitigation effectiveness: {score['mitigation_score']} / 50")
     print()
-    print(f"Total exposure, first snapshot: {score['first_total_exposure']}")
-    print(f"Total exposure, latest snapshot: {score['last_total_exposure']} "
+    print(f"Total open exposure, first snapshot: {score['first_total_exposure']}")
+    print(f"Total open exposure, latest snapshot: {score['last_total_exposure']} "
           f"({score['exposure_pct_change']:+.1f}%)")
-    print(f"  of which, shared risks only (churn-controlled, {score['shared_risk_count']} risks "
-          f"tracked in both periods): {score['shared_first_exposure']} -> {score['shared_last_exposure']} "
-          f"({score['shared_exposure_pct_change']:+.1f}%) -- this is what the trend score above is based on")
+    print(f"  of which, risks open in both snapshots ({score['shared_risk_count']}): "
+          f"{score['shared_first_exposure']} -> {score['shared_last_exposure']} "
+          f"({score['shared_exposure_pct_change']:+.1f}%), {_trend_basis(score)}")
     print(f"Mitigations assessable: {score['assessable_mitigations']}  "
           f"Effective: {score['effective_mitigations']}")
 
     print()
     print("-" * 64)
-    print("PER-RISK TRAJECTORY (first snapshot -> latest)")
+    print("PER-RISK TRAJECTORY (first -> last recorded)")
     print("-" * 64)
     for _, row in trajectory.iterrows():
         print(f"  {row['risk_id']:<5} [{row['trend']:<15}] "
@@ -84,7 +95,7 @@ def chart_exposure_trend(exposure_trend) -> None:
     fig, ax = plt.subplots(figsize=(9, 5))
     ax.plot(exposure_trend["snapshot_date"].to_numpy(), exposure_trend["total_exposure"].to_numpy(),
             color=chart_style.SERIES_1, linewidth=2, marker="o")
-    ax.set_ylabel("Total portfolio exposure (sum of probability x impact)")
+    ax.set_ylabel("Total open exposure (sum of probability x impact)")
     ax.set_title("Portfolio Risk Exposure Over Time")
     ax.grid(color=chart_style.GRID, linewidth=0.6)
     chart_style.apply_chrome(fig, ax)
@@ -134,17 +145,18 @@ def chart_trajectory(trajectory) -> None:
     for row in trajectory.itertuples():
         color = TREND_COLORS[row.trend]
         ax.plot([0, 1], [row.first_exposure, row.last_exposure], color=color,
-                linewidth=2, marker="o")
+                linewidth=2, marker="o", linestyle=TREND_LINESTYLES.get(row.trend, "-"))
         ax.annotate(row.risk_id, (1.02, row.last_exposure + label_offsets[row.risk_id]), fontsize=8, va="center")
     ax.set_xlim(-0.15, 1.3)
     ax.set_xticks([0, 1])
-    ax.set_xticklabels(["First snapshot", "Latest snapshot"])
+    ax.set_xticklabels(["First recorded", "Last recorded"])
     ax.set_ylabel("Exposure (probability x impact)")
-    title = "Per-Risk Trajectory: First vs Latest Exposure"
+    title = "Per-Risk Trajectory: First vs Last Recorded Exposure"
     if len(trajectory) < total:
         title += f" ({len(trajectory)} largest moves of {total} risks)"
     ax.set_title(title)
-    handles = [plt.Line2D([0], [0], color=c, linewidth=2, label=k) for k, c in TREND_COLORS.items()]
+    handles = [plt.Line2D([0], [0], color=c, linewidth=2, label=k, linestyle=TREND_LINESTYLES.get(k, "-"))
+               for k, c in TREND_COLORS.items()]
     ax.legend(handles=handles, loc="upper left", fontsize=8)
     ax.grid(color=chart_style.GRID, linewidth=0.6, axis="y")
     chart_style.apply_chrome(fig, ax)
@@ -171,7 +183,8 @@ def chart_effectiveness(effectiveness) -> None:
     ymin, ymax = ax.get_ylim()
     ax.set_ylim(ymin, ymax * 1.3)  # headroom so the legend doesn't sit on top of the tallest bar
     handles = [plt.Rectangle((0, 0), 1, 1, color=chart_style.BASELINE, label="Avg exposure before due date")]
-    handles += [plt.Rectangle((0, 0), 1, 1, color=c, label=k) for k, c in VERDICT_COLORS.items()]
+    handles += [plt.Rectangle((0, 0), 1, 1, color=c, label=k) for k, c in VERDICT_COLORS.items()
+                if k in set(ranked["verdict"])]
     ax.legend(handles=handles, loc="upper left", fontsize=8)
     ax.grid(color=chart_style.GRID, linewidth=0.6, axis="y")
     chart_style.apply_chrome(fig, ax)
@@ -204,18 +217,18 @@ def write_report_markdown(trajectory, effectiveness, score: dict) -> None:
         f"| Portfolio exposure trend | {score['trend_score']} / 50 |",
         f"| Mitigation effectiveness | {score['mitigation_score']} / 50 |",
         "",
-        f"**Total exposure, first snapshot:** {score['first_total_exposure']}  ",
-        f"**Total exposure, latest snapshot:** {score['last_total_exposure']} "
+        f"**Total open exposure, first snapshot:** {score['first_total_exposure']}  ",
+        f"**Total open exposure, latest snapshot:** {score['last_total_exposure']} "
         f"({score['exposure_pct_change']:+.1f}%)  ",
-        f"**Shared risks only (churn-controlled, {score['shared_risk_count']} risks tracked in both "
-        f"periods):** {score['shared_first_exposure']} -> {score['shared_last_exposure']} "
-        f"({score['shared_exposure_pct_change']:+.1f}%) -- basis for the trend score above  ",
+        f"**Risks open in both snapshots ({score['shared_risk_count']}):** "
+        f"{score['shared_first_exposure']} -> {score['shared_last_exposure']} "
+        f"({score['shared_exposure_pct_change']:+.1f}%), {_trend_basis(score)}  ",
         f"**Mitigations assessable:** {score['assessable_mitigations']}   "
         f"**Effective:** {score['effective_mitigations']}",
         "",
         "## Per-Risk Trajectory",
         "",
-        "| Risk | Trend | First | Latest | Category | Description |",
+        "| Risk | Trend | First | Last recorded | Category | Description |",
         "|---|---|---|---|---|---|",
     ]
     for _, row in trajectory.iterrows():
